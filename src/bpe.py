@@ -124,7 +124,28 @@ class BPETokenizer:
         self._init_special_tokens()
         ids = [b + BYTE_OFFSET for b in corpus.encode("utf-8")]
         while len(self.id_to_token) < self.vocab_size:
-            raise NotImplementedError("BPETokenizer.train의 병합 루프를 구현하세요.")
+            # 1
+            pair_counts = get_pair_counts(ids)
+            if len(pair_counts) == 0:
+                return self
+
+            # 2
+            (k1, k2) = max(pair_counts, key=lambda p: (pair_counts[p], -p[0], -p[1]))
+            v = pair_counts[(k1, k2)]
+            # 3
+            if v < 2:
+                return self
+
+            # 4
+            new_id = len(self.id_to_token)
+            new_bytes = self.id_to_token[k1] + self.id_to_token[k2]
+            self.id_to_token[new_id] = new_bytes
+            self.token_to_id[new_bytes] = new_id
+            self.merges.append((k1, k2))
+
+            # 5
+            ids = merge_pair(ids, (k1, k2), new_id)
+            
         return self
 
     def save(self, path):
