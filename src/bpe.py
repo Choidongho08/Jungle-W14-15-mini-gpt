@@ -29,8 +29,13 @@ def get_pair_counts(ids: list[int]) -> dict[tuple[int, int], int]:
 
     힌트: zip(ids, ids[1:])를 쓰면 인접 쌍을 순회할 수 있습니다.
     """
-    raise NotImplementedError("get_pair_counts를 구현하세요.")
-
+    # 빈 딕셔너리 만들기 
+    counts = {}
+    # 반복문 돌려서 인접한 쌍 개수 세기
+    # zip는 내장 함수로 zip(A,B)가 두 리스트에서 같은 위치의 원소를 하나씩 꺼내 짝을 지어줌
+    for a, b in zip(ids, ids[1:]):
+        counts[(a, b)] = counts.get((a,b), 0) + 1
+    return counts
 
 def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     """
@@ -45,8 +50,18 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     - 왼쪽부터 훑으면서 매칭되면 두 칸을 건너뜁니다. 겹쳐서 치환하면 안 됩니다.
     - 입력 리스트를 제자리에서 수정하지 말고 새 리스트를 반환하세요.
     """
-    raise NotImplementedError("merge_pair를 구현하세요.")
-
+    # 결과를 넣을 리스트 
+    out = []
+    i = 0
+    while i<len(ids):
+        # i+1 칸이 존재하는가 and i와 i+1는 인접 토큰인가
+        if i+1 < len(ids) and (ids[i], ids[i+1]) == pair:
+            out.append(new_id)
+            i += 2
+        else:
+            out.append(ids[i])
+            i += 1
+    return out
 
 class BPETokenizer:
     def __init__(self, vocab_size: int = 3000):
@@ -93,10 +108,24 @@ class BPETokenizer:
         encode는 merges를 학습 순서대로 다시 적용하며, k번째 merge의 ID를 260 + k로 계산합니다.
         따라서 merges의 순서와 새 ID 규칙이 어긋나면 encode 결과가 달라집니다.
         """
-        self._init_special_tokens()
-        ids = [b + BYTE_OFFSET for b in corpus.encode("utf-8")]
-        while len(self.id_to_token) < self.vocab_size:
-            raise NotImplementedError("BPETokenizer.train의 병합 루프를 구현하세요.")
+        self._init_special_tokens()                     # vocab을 특수토큰 4개 + 바이트 256개(=260개)로 초기화
+        ids = [b + BYTE_OFFSET for b in corpus.encode("utf-8")]  # 텍스트 -> UTF-8 바이트 -> 토큰 id(+4)
+        while len(self.id_to_token) < self.vocab_size:  # vocab이 목표 크기가 될 때까지 병합 반복
+            counts = get_pair_counts(ids)               # 인접한 쌍마다 등장 횟수 세기
+            if not counts: break                        # 쌍이 하나도 없으면 중단
+            pair = max(counts, key=lambda p: (counts[p], -p[0], -p[1])) 
+            
+            if counts[pair] < 2: break                  
+            
+            new_id = len(self.id_to_token)              # 새 토큰 번호 = 현재 vocab 크기 
+            new_bytes = self.id_to_token[pair[0]] + self.id_to_token[pair[1]]  # 두 토큰의 bytes 이어 붙이기
+            
+            self.id_to_token[new_id] = new_bytes        # 번호 -> bytes 등록
+            self.token_to_id[new_bytes] = new_id        # bytes -> 번호 등록
+            self.merges.append(pair)                    # 합친 쌍을 순서대로 기록 
+
+            # 리스트에서 그 쌍을 새 번호로 치환
+            ids = merge_pair(ids, pair, new_id)         
         return self
 
     def save(self, path):
