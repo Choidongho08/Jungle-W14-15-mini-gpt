@@ -52,7 +52,28 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     - 왼쪽부터 훑으면서 매칭되면 두 칸을 건너뜁니다. 겹쳐서 치환하면 안 됩니다.
     - 입력 리스트를 제자리에서 수정하지 말고 새 리스트를 반환하세요.
     """
-    raise NotImplementedError("merge_pair를 구현하세요.")
+    
+    merged_list = list()
+    skip = False
+    for i in range(len(ids)):
+        id = ids[i]
+        if skip:
+            skip = False
+            continue
+
+        if len(ids) <= i + 1:
+            merged_list.append(id)
+            continue
+        
+        next = ids[i + 1]
+        a, b = pair
+        if id == a and next == b:
+            skip = True
+            merged_list.append(new_id)
+        else:
+            merged_list.append(id)
+
+    return merged_list
 
 
 class BPETokenizer:
