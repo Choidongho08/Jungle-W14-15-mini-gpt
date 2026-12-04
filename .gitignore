@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 교재 PDF (저작권·용량 210MB)
+CDH/docs/밑바닥부터 만들면서 배우는 LLM ocr.pdf
