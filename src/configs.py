@@ -29,13 +29,13 @@ LIGHT_CONFIG = {
 }
 
 BASIC_CONFIG = {
-    "vocab_size": 3000,
-    "context_length": 128,
-    "emb_dim": 192,
-    "n_heads": 6,
-    "n_layers": 4,
-    "drop_rate": 0.1,
-    "qkv_bias": False,
+    "vocab_size": 3000,      # 어휘 크기: tokenizer가 아는 token 종류 수
+    "context_length": 128,   # 한 번에 볼 수 있는 최대 token 수
+    "emb_dim": 192,          # token 벡터 차원 (교재 GPT-2의 768에 해당)
+    "n_heads": 6,            # Multi-Head Attention의 head 수
+    "n_layers": 4,           # TransformerBlock을 몇 층 쌓을지
+    "drop_rate": 0.1,        # dropout 비율
+    "qkv_bias": False,       # Q·K·V Linear에 bias를 넣을지
 }
 
 SMOKE_TRAIN = {"batch_size": 4, "learning_rate": 1e-3, "weight_decay": 0.1,

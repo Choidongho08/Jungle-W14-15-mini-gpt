@@ -18,7 +18,7 @@ try:
 except ImportError:
     from attention import MultiHeadAttention
 
-
+# 층 정규화: 학습 안정성
 class LayerNorm(nn.Module):
     def __init__(self, emb_dim):
         super().__init__()
@@ -37,7 +37,9 @@ class LayerNorm(nn.Module):
         - 분산은 unbiased=False (편향 분산)를 씁니다. nn.LayerNorm과 수치를 맞추기 위함입니다.
         - `return x`로 두면 shape 테스트는 통과하지만 평균/표준편차 테스트에서 잡힙니다.
         """
-        raise NotImplementedError("LayerNorm.forward를 구현하세요.")
+        mean = x.mean(dim=-1, keepdim=True) # mean: 텐서의 평균 함수. 지정한 차원의 값들을 평균함
+        var = x.var(dim=-1, keepdim=True, unbiased=False) # 분산 구하기 unbiased: false면 N으로 나눔 true면 N-1로 나눔. 차이: 각각 주어진 데이터 자체의 분산 vs 표본으로 모집단 분산을 추정할 때 사용
+        return self.scale * ((x - mean) / torch.sqrt(var + self.eps)) + self.shift # 정규화(평균0·표준편차1) 후 학습 가능한 scale·shift 적용
 
 
 class GELU(nn.Module):
@@ -47,7 +49,7 @@ class GELU(nn.Module):
         return 0.5 * x * (1 + torch.tanh(
             torch.sqrt(torch.tensor(2.0 / torch.pi)) * (x + 0.044715 * torch.pow(x, 3))))
 
-
+# 
 class FeedForward(nn.Module):
     def __init__(self, cfg):
         super().__init__()
@@ -57,7 +59,11 @@ class FeedForward(nn.Module):
         #
         # 각 token 벡터를 독립적으로 4배 크기로 확장하고, 비선형 변환한 뒤, 원래 크기로 줄입니다.
         # 활성화 함수를 빼면 두 Linear가 하나의 선형 변환이 되어 비선형성 테스트에서 잡힙니다.
-        raise NotImplementedError("FeedForward.__init__에서 self.layers를 정의하세요.")
+        self.layers = nn.Sequential(
+            nn.Linear(cfg["emb_dim"], 4 * cfg["emb_dim"]),  # 확장: 뉴런 4*emb_dim개가 각각 입력 전체를 봄
+            GELU(),                                         # 비선형: 켜진 특징만 남김
+            nn.Linear(4 * cfg["emb_dim"], cfg["emb_dim"]),  # 축소: 원래 크기로 되돌려 shortcut에 더할 수 있게
+        )
 
     def forward(self, x):
         return self.layers(x)
@@ -85,7 +91,21 @@ class TransformerBlock(nn.Module):
         각 경로에 들어가기 직전의 x를 shortcut으로 보관했다가 마지막에 더합니다.
         shortcut을 빼도 shape 테스트는 통과하지만 residual 테스트에서 잡힙니다.
         """
-        raise NotImplementedError("TransformerBlock.forward를 구현하세요.")
+        # attention 경로: token끼리 정보 교환
+        shortcut = x                  # ① 들어오기 전의 x를 보관
+        x = self.norm1(x)             # ② 정규화 (pre-LN)
+        x = self.att(x)               # ③ token끼리 정보 교환
+        x = self.drop_shortcut(x)     # ④ dropout
+        x = x + shortcut              # ⑤ 원래 입력을 더함 ← shortcut
+
+        # FFN 경로: 각 token 독립 가공
+        shortcut = x                  # ① 다시 보관 (attention 결과가 반영된 x)
+        x = self.norm2(x)
+        x = self.ff(x)                # 각 token 가공
+        x = self.drop_shortcut(x)
+        x = x + shortcut              # ⑤ shortcut
+    
+        return x
 
 
 class GPTModel(nn.Module):
