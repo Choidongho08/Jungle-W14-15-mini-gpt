@@ -10,7 +10,7 @@ Day 5의 MultiHeadAttention.forward는 head를 나눈 뒤 이 함수를 그대�
 import torch
 
 
-def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None):
+def scaled_dot_product_attention(queries: torch.Tensor, keys: torch.Tensor, values: torch.Tensor, mask=None, dropout=None):
     """
     TODO (약 6줄): scaled dot-product attention을 계산합니다.
 
@@ -40,4 +40,14 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
     - softmax 축이 마지막 축이 아님             -> 행 합이 1이 아님
     - mask의 True/False를 반대로 사용           -> 미래 weight 테스트 실패
     """
-    raise NotImplementedError("scaled_dot_product_attention을 구현하세요.")
+    
+    attn_scores = queries @ keys.transpose(-1, -2)
+    if mask is not None:
+        attn_scores.masked_fill_(mask, float('-inf'))
+    attn_weights = torch.softmax(attn_scores / keys.shape[-1] ** 0.5, dim=-1)
+    if dropout is not None:
+        context_vec = dropout(attn_weights) @ values
+    else:
+        context_vec = attn_weights @ values
+
+    return context_vec, attn_weights
