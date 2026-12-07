@@ -260,3 +260,19 @@ RMSNorm은 뭐야? -> 평균 빼기 생략, 크기만 맞춤. ("평균이 이미
 
 153p 'Pre-LN과 Post-LN' 차이점 -> post는 원조 트랜스포머 구조고 잘 되면 성능이 약간 좋지만 학습시키기 어려움. pre는 gpt2, 최신 LLM에 사용되고 성능 아주 약간 줄지만 안정적임
 
+### Self-Check
+1. LayerNorm은 어떤 값들을 묶어 평균과 분산을 계산하며, 그 이유는 무엇인가?
+	내 답: 토큰의 feature값들을 묶어서 계산. 이유는 모르겠습니다
+	모범 답: 토큰 하나의 feature값들을 묶어서 계산. 그래야 batch크기가 다른 토큰과 상관없이 벡터마다 스케일이 맞춰지고, 층의 깊이도 깊어짐.
+2. **attention과 FeedForward 중 token 사이 정보를 섞는 모듈은 무엇인가?**
+	내 답: attention.
+	모범 답: attention.
+3. **shortcut(residual) 연결에서 입력과 변환 결과가 같은 표현 크기를 가져야 하는 이유는 무엇인가?**
+	내 답: 모르겠습니다
+	모범 답: ffn후에 계산하는 x + f(x)는 원소별 계산이라 shape이 같아야 함. 그래서 되돌림
+
+###### 핵심 질문: token ID는 어떻게 vocabulary logits가 되며 next-token loss는 어떻게 계산하는가?
+내 답: 모르겠습니다
+모범 답: 
+- token ID `(B, T)` → `tok_emb` + `pos_emb` → `(B, T, emb_dim)` → TransformerBlock × n_layers → `final_norm` → `out_head`(Linear) → logits `(B, T, vocab_size)`. 결국 위치마다 vocabulary 전체 token에 점수가 하나씩 나와요.
+- 정답(target)은 입력을 한 칸 민 token이에요. `cross_entropy(logits.flatten(0, 1), targets.flatten())`로 모든 위치에서 정답 token 확률의 `-log`를 평균 내서 loss를 구해요.
