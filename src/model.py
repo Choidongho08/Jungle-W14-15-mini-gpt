@@ -171,10 +171,10 @@ def generate_text_simple(model, idx, max_new_tokens, context_size):
     temperature/top-k를 붙인 확장판은 train.py의 generate()로 제공됩니다.
     """
     for _ in range(max_new_tokens):
-        idx_cond = idx[:, -context_size:]  # 뒤쪽 context_size개만. 힌트: idx[:, ?]
+        idx_cond = idx[:, -context_size:]  # 뒤쪽 context_size개만
         with torch.no_grad():
             logits = model(idx_cond)  # model에 넣기 -> (B, T, vocab)
-        logits = logits[:, -1, :]  # 마지막 위치만 -> (B, vocab). 힌트: logits[:, ?, :]
-        idx_next = torch.argmax(logits, dim=-1, keepdim=True)  # 최댓값 위치 -> (B, 1). 힌트: torch.argmax(dim=?, keepdim=?)
-        idx = torch.cat((idx, idx_next), dim=-1)  # 이어 붙이기 -> (B, T+1). 힌트: torch.cat((?, ?), dim=?)
+        logits = logits[:, -1, :]  # 마지막 위치만 -> (B, vocab)
+        idx_next = torch.argmax(logits, dim=-1, keepdim=True)  # 최댓값 위치 -> (B, 1) 
+        idx = torch.cat((idx, idx_next), dim=-1)  # 이어 붙이기 -> (B, T+1)
     return idx
