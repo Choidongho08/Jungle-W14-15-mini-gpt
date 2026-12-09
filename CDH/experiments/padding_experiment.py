@@ -5,6 +5,7 @@ padding 방향 × 읽는 위치 비교 실험.
     A: 오른쪽 padding + 마지막 non-pad   (과제 방식, finetune.last_token_logits)
     B: 오른쪽 padding + [:, -1]          (교재 방식)
     C: 왼쪽  padding + [:, -1]           (반대 선택)
+    D: 오른쪽 padding + 첫 토큰 [:, 0]    (대조군: 자기 자신만 보는 칸)
 
 방식마다 같은 Light backbone에서 출발해 분류기를 **따로** 학습하고,
 1) val 정확도  2) 리뷰 길이별 정확도  3) PAD 개수를 바꿔 평가했을 때 예측 변화율
@@ -39,6 +40,7 @@ MODES = {
     "A": {"side": "right", "readout": "nonpad", "desc": "오른쪽 + 마지막 non-pad"},
     "B": {"side": "right", "readout": "last",   "desc": "오른쪽 + [:, -1]"},
     "C": {"side": "left",  "readout": "last",   "desc": "왼쪽 + [:, -1]"},
+    "D": {"side": "right", "readout": "first",  "desc": "오른쪽 + 첫 토큰 (대조군)"},
 }
 
 
@@ -80,6 +82,8 @@ def encode_rows(rows, tok, max_length):
 def readout_logits(model, x, mode, pad_id):
     if MODES[mode]["readout"] == "nonpad":
         return last_token_logits(model, x, pad_id)   # 과제에서 구현한 함수 그대로
+    if MODES[mode]["readout"] == "first":
+        return model(x)[:, 0, :]                      # 대조군: 첫 토큰은 자기 자신만 봄
     return model(x)[:, -1, :]                         # 교재 방식
 
 
@@ -180,7 +184,7 @@ def main():
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
-    ap.add_argument("--modes", nargs="+", default=["A", "B", "C"], choices=list(MODES))
+    ap.add_argument("--modes", nargs="+", default=["A", "B", "C", "D"], choices=list(MODES))
     ap.add_argument("--out", default="CDH/experiments/results.json")
     args = ap.parse_args()
 
