@@ -88,7 +88,7 @@ def prepare_for_classification(model, num_classes=2):
     """
     TODO 1 (약 6줄): 사전 학습한 GPTModel을 분류 모델로 바꿉니다.  (교재 6.5)
 
-    1) 모든 parameter를 동결합니다 (requires_grad=False).
+    1) 모든 parameter를 동결합니다 (requires_grad=False). 
     2) out_head를 (emb_dim -> num_classes) Linear로 교체합니다.
        emb_dim은 기존 out_head의 입력 크기에서 얻을 수 있습니다.
        새로 만든 Linear는 기본적으로 학습 가능합니다.
@@ -97,13 +97,21 @@ def prepare_for_classification(model, num_classes=2):
 
     out_head를 교체하면 이 model로는 더 이상 다음 token을 생성할 수 없습니다.
     """
-    raise NotImplementedError("prepare_for_classification을 구현하세요.")
+    for parameter in model.parameters():
+        parameter.requires_grad = False # requires_grad 학습 할 거냐 안 할 거냐 bool 값.
+    emb_dim = model.out_head.in_features
+    model.out_head = nn.Linear(emb_dim, num_classes)
+    for parameter in model.trf_blocks[-1].parameters():
+            parameter.requires_grad = True
+    for parameter in model.final_norm.parameters():
+            parameter.requires_grad = True
+
+    return model
 
 
 def last_token_logits(model, input_batch, pad_token_id=0):
     """
     TODO 2 (약 4줄): 각 샘플의 마지막 유효(non-pad) 위치의 logits를 반환합니다.
-
             단계                                          기대 shape
         1) model 출력                                    logits  (B, T, num_classes)
         2) 샘플마다 padding이 아닌 마지막 유효 위치        last    (B,)
@@ -119,8 +127,9 @@ def last_token_logits(model, input_batch, pad_token_id=0):
         뒤쪽이 <pad>로 채워져 있으면 padding 자리를 읽게 됩니다.
         같은 문장인데 padding 길이만 달라도 결과가 바뀝니다. 테스트가 이걸 잡습니다.
     """
-    raise NotImplementedError("last_token_logits를 구현하세요.")
-
+    logits = model(input_batch)
+    last = (input_batch != pad_token_id).sum(dim=1)
+    return logits[torch.arange(logits.shape[0], device=logits.device), torch.clamp(last - 1, 0)]
 
 def calc_accuracy_loader(data_loader, model, device, num_batches=None, pad_token_id=0):
     model.eval()
