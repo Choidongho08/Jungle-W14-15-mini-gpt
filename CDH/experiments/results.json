@@ -1,0 +1,80 @@
+{
+  "config": {
+    "ckpt": "data/light_ckpt.pth",
+    "train": "data/nsmc_sentiment_train.jsonl",
+    "val": "data/nsmc_sentiment_val.jsonl",
+    "n_train": 4000,
+    "n_val": 800,
+    "epochs": 1,
+    "lr": 0.0005,
+    "batch_size": 16,
+    "seeds": [
+      42
+    ],
+    "modes": [
+      "A",
+      "B",
+      "C"
+    ],
+    "out": "CDH/experiments/results.json"
+  },
+  "runs": [
+    {
+      "val_acc": 0.58625,
+      "bucket_acc": {
+        "mid (11~63)": 0.5830618892508144,
+        "short (<=10)": 0.6578947368421053,
+        "long (잘림)": 0.5
+      },
+      "bucket_n": {
+        "mid (11~63)": 614,
+        "short (<=10)": 114,
+        "long (잘림)": 72
+      },
+      "pad_change_rate": 0.0,
+      "pad_max_prob_diff": 1.7881393432617188e-07,
+      "pad_tested": 728,
+      "mode": "A",
+      "seed": 42,
+      "sec": 11.0
+    },
+    {
+      "val_acc": 0.56125,
+      "bucket_acc": {
+        "mid (11~63)": 0.5570032573289903,
+        "short (<=10)": 0.631578947368421,
+        "long (잘림)": 0.4861111111111111
+      },
+      "bucket_n": {
+        "mid (11~63)": 614,
+        "short (<=10)": 114,
+        "long (잘림)": 72
+      },
+      "pad_change_rate": 0.35302197802197804,
+      "pad_max_prob_diff": 0.379554346203804,
+      "pad_tested": 728,
+      "mode": "B",
+      "seed": 42,
+      "sec": 9.8
+    },
+    {
+      "val_acc": 0.57625,
+      "bucket_acc": {
+        "mid (11~63)": 0.5602605863192183,
+        "short (<=10)": 0.6929824561403509,
+        "long (잘림)": 0.5277777777777778
+      },
+      "bucket_n": {
+        "mid (11~63)": 614,
+        "short (<=10)": 114,
+        "long (잘림)": 72
+      },
+      "pad_change_rate": 0.27884615384615385,
+      "pad_max_prob_diff": 0.2454301118850708,
+      "pad_tested": 728,
+      "mode": "C",
+      "seed": 42,
+      "sec": 10.1
+    }
+  ]
+}
