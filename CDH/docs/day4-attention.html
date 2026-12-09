@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>어텐션 계산 애니메이션</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study aid, calm and exact
+   IDEA a metro line: each textbook section is a station, the computation rides the line
+   PICTURE the live calculation board: matrices and bars that fill as each step runs
+   COLOUR white / night #0e1116, blue query, amber weights, green context, red mask
+   TYPE Figtree 800 + Noto Sans KR, JetBrains Mono for numbers
+   LAYOUT rail across the top; board left (60%), step text + controls right; stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#10141c,#e8ecf3);--mute:light-dark(#5b6472,#9aa4b4);--line:light-dark(#e3e7ee,#262c38);--soft:light-dark(#f4f6fa,#161b25);--blue:#0a5cff;--amber:#ffb400;--green:#00a05a;--red:#e6261f}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR","Figtree",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(30px,4.4vw,46px)/1.08 "Figtree","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0;max-width:70ch}
+.rail{display:flex;gap:0;overflow-x:auto;margin-top:22px;padding:6px 2px 10px;scroll-snap-type:x proximity}
+.st{flex:1 0 132px;position:relative;background:none;border:0;color:var(--ink);font:inherit;text-align:left;padding:30px 10px 4px 0;cursor:pointer;scroll-snap-align:start}
+.st::before{content:"";position:absolute;left:0;right:0;top:11px;height:6px;background:var(--line)}
+.st.done::before,.st.on::before{background:var(--blue)}
+.st::after{content:"";position:absolute;left:0;top:3px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:5px solid var(--line)}
+.st.done::after{border-color:var(--blue)}
+.st.on::after{border-color:var(--blue);background:var(--blue);box-shadow:0 0 0 5px color-mix(in srgb,var(--blue) 25%,transparent)}
+.st b{display:block;font:800 15px "Figtree",sans-serif}
+.st span{font-size:13px;color:var(--mute);line-height:1.35;display:block}
+.st:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start}
+.board{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2.4vw,26px);min-height:460px}
+.panel{position:sticky;top:12px}
+.tag{display:inline-block;font:600 13px "Figtree",sans-serif;color:var(--blue);margin-bottom:4px}
+h2{font:800 26px/1.15 "Figtree","Noto Sans KR",sans-serif;letter-spacing:-.01em;margin:0 0 10px}
+.panel p{margin:0 0 12px}
+.eq{font:600 15px/1.5 "JetBrains Mono",monospace;background:var(--soft);border-left:4px solid var(--amber);padding:10px 12px;border-radius:6px;overflow-x:auto;white-space:pre;margin:0 0 12px}
+pre{font:13.5px/1.55 "JetBrains Mono",monospace;background:light-dark(#10141c,#05070b);color:#e8ecf3;padding:12px 14px;border-radius:8px;overflow-x:auto;margin:0 0 14px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button.b{font:600 15px "Noto Sans KR",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button.b:focus-visible,.chip:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button.b:disabled{opacity:.4;cursor:default}
+.dots{display:flex;gap:6px;margin:14px 0 4px}
+.dots i{width:26px;height:6px;border-radius:3px;background:var(--line)}
+.dots i.on{background:var(--blue)}
+.qs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;align-items:center}
+.qs small{color:var(--mute);margin-right:4px}
+.chip{font:600 14px "Figtree",sans-serif;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.lab{font:600 14px "Noto Sans KR",sans-serif;color:var(--mute);margin:14px 0 8px}
+.lab:first-child{margin-top:0}
+.mat{display:grid;gap:3px;font:600 13px "JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+.mat .h{color:var(--mute);font:600 13px "Figtree",sans-serif;padding:4px 6px;display:flex;align-items:center;white-space:nowrap}
+.mat .ch{justify-content:center}
+.cell{border-radius:5px;padding:7px 4px;text-align:center;white-space:nowrap;animation:pop .5s both;animation-delay:var(--d,0s);background:color-mix(in srgb,var(--c) var(--p),var(--bg))}
+.cell.w{color:#fff}
+.cell.zero{background:repeating-linear-gradient(45deg,var(--soft) 0 5px,var(--line) 5px 7px);color:var(--mute)}
+.cell.inf{background:var(--red);color:#fff}
+.hl .cell{outline:2px solid var(--blue);outline-offset:1px}
+.hl .h{color:var(--blue)}
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:6px 10px;align-items:center;font-size:14px}
+.bars .nm{font:600 14px "Figtree",sans-serif;white-space:nowrap}
+.bars .nm.q{color:var(--blue)}
+.track{height:22px;background:color-mix(in srgb,var(--line) 70%,transparent);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px;background:var(--c);transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0s);transition:width .25s}
+.val{font:600 13px "JetBrains Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.calc{font:13px "JetBrains Mono",monospace;color:var(--mute);grid-column:1/-1;margin:-4px 0 4px;overflow-wrap:anywhere}
+.res{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;font:600 15px "JetBrains Mono",monospace}
+.vec{display:inline-flex;gap:3px}
+.vec .cell{min-width:64px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.rnn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tok{font:600 15px "Figtree",sans-serif;padding:8px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);animation:pop .4s both;animation-delay:var(--d,0s)}
+.hs{width:56px;height:44px;border-radius:8px;display:grid;place-items:center;font:600 14px "JetBrains Mono",monospace;background:color-mix(in srgb,var(--blue) 18%,var(--bg));animation:lit .5s both;animation-delay:var(--d,0s)}
+.hs.last{background:var(--red);color:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 25%,transparent)}
+.arr{color:var(--mute);font-weight:800}
+.note{font-size:14px;color:var(--mute);margin-top:12px}
+.ok{color:var(--green);font-weight:800}
+input[type=range]{width:100%;accent-color:var(--blue);height:44px}
+@keyframes pop{from{opacity:0;transform:scale(.6)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes lit{from{opacity:.1;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.panel{position:static;order:-1}.board{min-height:0}}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}.mat{font-size:11.5px;gap:2px}.cell{padding:6px 1px}.mat .h{padding:3px 2px;font-size:12px}h2{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="band">
+<div class="wrap">
+<h1>어텐션은 이렇게 계산된다</h1>
+<p class="sub">『밑바닥부터 만들면서 배우는 LLM』 3.1~3.5.1을 단계별로 실행합니다. 숫자는 교재 예제 "Your journey starts with one step"을 PyTorch로 다시 계산한 값입니다.</p>
+<nav class="rail" id="rail" aria-label="교재 절"></nav>
+</div>
+</div>
+<div class="band" style="padding-top:0">
+<div class="wrap main">
+<section class="board" id="board" aria-live="polite"></section>
+<aside class="panel">
+<span class="tag" id="tag"></span>
+<h2 id="ttl"></h2>
+<div class="qs" id="qs"></div>
+<div id="txt"></div>
+<div class="dots" id="dots"></div>
+<div class="ctl">
+<button class="b" id="prev">이전</button>
+<button class="b pri" id="next">다음 단계</button>
+<button class="b" id="play">자동 재생</button>
+</div>
+<p class="note">키보드 ← → 로도 넘길 수 있습니다.</p>
+</aside>
+</div>
+</div>
+<script>
+{
+const T=["Your","journey","starts","with","one","step"];
+const X=[[0.43,0.15,0.89],[0.55,0.87,0.66],[0.57,0.85,0.64],[0.22,0.58,0.33],[0.77,0.25,0.10],[0.05,0.80,0.55]];
+const N={"Wq":[[0.2961,0.5166],[0.2517,0.6886],[0.074,0.8665]],"Wk":[[0.1366,0.1025],[0.1841,0.7264],[0.3153,0.6871]],"Wv":[[0.0756,0.1966],[0.3164,0.4017],[0.1186,0.8274]],"Q":[[0.2309,1.0966],[0.4306,1.4551],[0.43,1.4343],[0.2355,0.799],[0.2983,0.6565],[0.2568,1.0533]],"K":[[0.3669,0.7646],[0.4433,1.1419],[0.4361,1.1156],[0.2408,0.6706],[0.1827,0.3292],[0.3275,0.9642]],"V":[[0.1855,0.8812],[0.3951,1.0037],[0.3879,0.9831],[0.2393,0.5493],[0.1492,0.3346],[0.3221,0.7863]],"cS":[[0.2899,0.0716,0.076,-0.0138,0.1344,-0.0511],[0.4656,0.1723,0.1751,0.0259,0.1771,0.0085],[0.4594,0.1703,0.1731,0.0259,0.1745,0.009],[0.2642,0.1024,0.1036,0.0186,0.0973,0.0122],[0.2183,0.0874,0.0882,0.0177,0.0786,0.0144],[0.3408,0.127,0.129,0.0198,0.129,0.0078]],"cV":[[-0.0872,0.0286],[-0.1137,0.0766],[-0.1018,0.0927],[-0.0912,-0.0026],[0.1395,0.358],[-0.2085,-0.1546]]};
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const sm=a=>{const m=Math.max(...a.filter(Number.isFinite));const e=a.map(v=>Number.isFinite(v)?Math.exp(v-m):0);const s=e.reduce((x,y)=>x+y,0);return e.map(v=>v/s)};
+const mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+const tr=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const f=(v,d=4)=>v===-Infinity?"−∞":v.toFixed(d);
+const C={blue:"var(--blue)",amber:"var(--amber)",green:"var(--green)"};
+let q=1;
+
+function mat(M,o){
+  const n=M[0].length,cols=o.cols||M[0].map((_,j)=>"d"+(j+1)),rows=o.rows||T;
+  const mx=o.max||Math.max(...M.flat().filter(Number.isFinite).map(Math.abs));
+  let h=`<div class="mat" style="grid-template-columns:max-content repeat(${n},minmax(0,1fr))"><span></span>`+cols.map(c=>`<span class="h ch">${c}</span>`).join("");
+  M.forEach((r,i)=>{
+    const hl=o.hl===i;
+    h+=`<div style="display:contents" class="${hl?"hl":""}"><span class="h">${rows[i]}</span>`+r.map((v,j)=>{
+      const k=o.mask?o.mask(i,j):"";
+      const d=o.anim==="cell"?(i*n+j)*0.035:o.anim==="row"?i*0.12:0;
+      if(k==="zero")return `<span class="cell zero" style="--d:${d}s">0</span>`;
+      if(k==="inf")return `<span class="cell inf" style="--d:${d}s">−∞</span>`;
+      const p=Math.round(Math.min(1,Math.abs(v)/mx)*82);
+      return `<span class="cell${p>55?" w":""}" style="--c:${o.c||C.blue};--p:${p}%;--d:${d}s">${f(v,o.dg??2)}</span>`;
+    }).join("")+`</div>`;
+  });
+  return h+"</div>";
+}
+function bars(vals,o){
+  const mx=o.max||Math.max(...vals.map(Math.abs));
+  return `<div class="bars">`+vals.map((v,i)=>`<span class="nm${i===o.q?" q":""}">${(o.rows||T)[i]}</span><div class="track"><div class="fill" style="width:${Math.max(0,v)/mx*100}%;--c:${o.c||C.amber};--d:${i*0.08}s"></div></div><span class="val">${f(v,o.dg??4)}</span>`+(o.calc?`<span class="calc">${o.calc(i)}</span>`:"")).join("")+`</div>`;
+}
+const vec=(v,c,dg=4)=>`<span class="vec">`+v.map((x,i)=>`<span class="cell w" style="--c:${c};--p:80%;--d:${0.6+i*0.1}s">${f(x,dg)}</span>`).join("")+`</span>`;
+
+const xq=()=>X[q], om=()=>X.map(x=>dot(x,xq())), al=()=>sm(om());
+const zq=()=>X[0].map((_,j)=>X.reduce((s,x,i)=>s+al()[i]*x[j],0));
+const qv=()=>N.Q[q], sc=()=>N.K.map(k=>dot(qv(),k)), aw=()=>sm(sc().map(v=>v/Math.SQRT2));
+const zz=()=>[0,1].map(j=>N.V.reduce((s,v,i)=>s+aw()[i]*v[j],0));
+const MASK=(i,j)=>j>i;
+const cA=()=>N.cS.map(r=>sm(r.map(v=>v/Math.SQRT2)));
+const cZ=()=>cA().map((r,i)=>r.map((v,j)=>MASK(i,j)?0:v));
+const cN=()=>cZ().map(r=>{const s=r.reduce((a,b)=>a+b,0);return r.map(v=>v/s)});
+const cB=()=>N.cS.map((r,i)=>sm(r.map((v,j)=>MASK(i,j)?-Infinity:v/Math.SQRT2)));
+const tq=()=>`"${T[q]}"`;
+
+const S=[
+{sec:"3.1~3.2",nm:"RNN의 한계와 어텐션",steps:[
+ {h:"인코더가 전부를 은닉 상태 하나에 압축한다",
+  p:()=>`<p>인코더-디코더 RNN은 입력 단어를 하나씩 읽으며 은닉 상태 h를 갱신합니다. 디코더가 받는 건 <b>마지막 h₄ 하나</b>뿐입니다.</p><p>중간 상태 h₁~h₃는 직접 볼 수 없어서, 문장이 길어지면 멀리 있는 단어의 정보를 잃습니다.</p>`,
+  d:()=>`<div class="lab">입력 문장 (독일어)</div><div class="rnn">${["Kannst","du","mir","helfen"].map((w,i)=>`<span class="tok" style="--d:${i*0.25}s">${w}</span>`).join("")}</div>
+  <div class="lab">인코더 은닉 상태 — 왼쪽부터 차례로 갱신</div><div class="rnn">${[1,2,3,4].map(i=>`<span class="hs${i===4?" last":""}" style="--d:${0.3+i*0.35}s">h${"₁₂₃₄"[i-1]}</span>${i<4?'<span class="arr">→</span>':""}`).join("")}</div>
+  <div class="lab">디코더 — h₄ 하나만 받아 번역을 생성</div><div class="rnn"><span class="hs last" style="--d:1.9s">h₄</span><span class="arr">→</span>${["Can","you","help","me"].map((w,i)=>`<span class="tok" style="--d:${2.1+i*0.2}s">${w}</span>`).join("")}</div>
+  <p class="note">교재 그림 3-4. 이 병목이 어텐션이 나오게 된 동기입니다.</p>`},
+ {h:"어텐션: 출력할 때마다 모든 입력을 다시 본다",
+  p:()=>`<p>바흐다나우 어텐션(2014)에서는 디코더가 출력 token을 만들 때마다 <b>모든 입력 token</b>을 참조하고, 얼마나 참고할지를 <b>어텐션 가중치</b>로 정합니다.</p><p>트랜스포머(2017)는 RNN을 빼고, 같은 시퀀스 안에서 서로를 보는 <b>셀프 어텐션</b>만 남겼습니다.</p>`,
+  d:()=>`<div class="lab">"you"를 만들 때 각 입력 단어에 주는 가중치 (그림용 예시 값)</div>${bars([0.12,0.63,0.15,0.10],{rows:["Kannst","du","mir","helfen"],dg:2,max:1})}
+  <div class="lab">셀프 어텐션: 문장의 각 token이 같은 문장의 모든 token을 본다</div><div class="rnn">${T.map((w,i)=>`<span class="tok" style="--d:${0.5+i*0.1}s">${w}</span>`).join("")}</div>`}
+]},
+{sec:"3.3.1",nm:"쿼리 하나로 계산",useQ:1,steps:[
+ {h:"입력 임베딩과 쿼리",
+  p:()=>`<p>각 token은 3차원 임베딩 벡터입니다. ${tq()}를 <b>쿼리</b>로 골라 문맥 벡터 z를 만듭니다.</p><p>목표: 모든 입력의 정보를 섞어서 쿼리 token의 표현을 풍부하게 만드는 것.</p>`,
+  c:`query = inputs[${q}]`,
+  d:()=>`<div class="lab">inputs (6 × 3) — 파란 테두리가 쿼리</div>${mat(X,{hl:q,anim:"row",dg:2,cols:["d1","d2","d3"]})}`},
+ {h:"① 어텐션 점수 ω = 점곱",
+  p:()=>`<p>쿼리와 각 입력을 <b>점곱</b>합니다. 원소끼리 곱해 더한 값이 클수록 두 벡터가 비슷하고, 더 주의를 기울입니다.</p>`,
+  e:"ω_i = x(i) · q = Σ_k x(i)_k · q_k",
+  c:`attn_scores = torch.empty(6)\nfor i, x_i in enumerate(inputs):\n    attn_scores[i] = torch.dot(x_i, query)`,
+  d:()=>`<div class="lab">ω (정규화 전 점수)</div>${bars(om(),{q,c:C.blue,calc:i=>X[i].map((v,k)=>`${v.toFixed(2)}×${xq()[k].toFixed(2)}`).join(" + ")+` = ${f(om()[i])}`})}`},
+ {h:"② softmax로 정규화 → 가중치 α",
+  p:()=>`<p>점수를 합이 1인 가중치로 바꿉니다. 단순히 합으로 나눠도 합은 1이 되지만, softmax를 쓰면 <b>항상 양수</b>이고 극단값을 더 잘 다루며 gradient 성질도 좋습니다.</p>`,
+  e:"α_i = exp(ω_i) / Σ_j exp(ω_j)",
+  c:`attn_weights = torch.softmax(attn_scores, dim=0)`,
+  d:()=>{const e=om().map(Math.exp),s=e.reduce((a,b)=>a+b,0);return `<div class="lab">exp(ω) — 합 = ${f(s)}</div>${bars(e,{q,c:C.blue,dg:3})}<div class="lab">α = exp(ω) / ${f(s,3)} — 합 = ${f(al().reduce((a,b)=>a+b,0))}</div>${bars(al(),{q,max:0.4})}`}},
+ {h:"③ 가중합 → 문맥 벡터 z",
+  p:()=>`<p>각 입력 벡터에 가중치를 곱해 모두 더합니다. 그래서 문맥 벡터는 입력들의 <b>가중 평균</b>입니다.</p>`,
+  e:"z = Σ_i α_i · x(i)",
+  c:`context_vec = torch.zeros(3)\nfor i, x_i in enumerate(inputs):\n    context_vec += attn_weights[i] * x_i`,
+  d:()=>`<div class="lab">α_i × x(i)</div>${mat(X.map((x,i)=>x.map(v=>v*al()[i])),{hl:q,anim:"row",c:C.amber,cols:["d1","d2","d3"],rows:T.map((t,i)=>`${al()[i].toFixed(2)}×${t}`)})}
+  <div class="res">z(${tq()}) = ${vec(zq(),C.green)}</div>`}
+]},
+{sec:"3.3.2",nm:"모든 token을 한 번에",useQ:1,steps:[
+ {h:"Ω = X Xᵀ : 모든 쌍의 점곱",
+  p:()=>`<p>for 루프 대신 <b>행렬 곱</b>을 씁니다. (6×3)@(3×6) = (6×6)이고, 칸 (i, j)는 token i와 j의 점곱입니다.</p><p>파란 테두리 행이 3.3.1에서 구한 ω와 같습니다.</p>`,
+  e:"Ω = X @ Xᵀ        (6×3)@(3×6) → (6×6)",
+  c:`attn_scores = inputs @ inputs.T`,
+  d:()=>`<div class="lab">어텐션 점수 Ω — 칸마다 차례로 채워짐</div>${mat(mm(X,tr(X)),{hl:q,anim:"cell",cols:T.map(t=>t.slice(0,4))})}`},
+ {h:"softmax(dim=−1): 행마다 합 1",
+  p:()=>`<p><code>dim=-1</code>은 마지막 축(열 방향)을 따라 정규화한다는 뜻입니다. 결과적으로 <b>각 행</b>이 query 하나의 가중치 분포가 됩니다.</p>`,
+  e:"A = softmax(Ω, dim=−1)",
+  c:`attn_weights = torch.softmax(attn_scores, dim=-1)\nattn_weights.sum(dim=-1)  # 모두 1`,
+  d:()=>`<div class="lab">어텐션 가중치 A — 행 합은 모두 1.00</div>${mat(mm(X,tr(X)).map(sm),{hl:q,anim:"row",c:C.amber,max:0.25,cols:T.map(t=>t.slice(0,4))})}`},
+ {h:"Z = A @ X : 모든 문맥 벡터",
+  p:()=>`<p>가중치 행렬과 입력을 곱하면 6개 문맥 벡터가 한 번에 나옵니다. 파란 행은 3.3.1의 z(${tq()})와 같습니다.</p>`,
+  e:"Z = A @ X        (6×6)@(6×3) → (6×3)",
+  c:`all_context_vecs = attn_weights @ inputs`,
+  d:()=>`<div class="lab">문맥 벡터 Z (6 × 3)</div>${mat(mm(mm(X,tr(X)).map(sm),X),{hl:q,anim:"row",c:C.green,dg:4,cols:["d1","d2","d3"]})}`}
+]},
+{sec:"3.4.1",nm:"학습 가중치 Q·K·V",useQ:1,steps:[
+ {h:"입력을 Q, K, V로 투영",
+  p:()=>`<p>학습되는 행렬 W_q, W_k, W_v (3×2)로 입력을 <b>쿼리·키·값</b>으로 바꿉니다. 교재는 이해를 위해 d_in=3, d_out=2로 차원을 다르게 둡니다.</p><p>Q는 검색어, K는 색인, V는 꺼내 갈 내용입니다.</p>`,
+  e:"Q = X W_q    K = X W_k    V = X W_v",
+  c:`torch.manual_seed(123)\nW_query = torch.nn.Parameter(torch.rand(3, 2))\nqueries = inputs @ W_query   # keys, values 도 같은 방식`,
+  d:()=>`<div class="two"><div><div class="lab">W_q (3 × 2)</div>${mat(N.Wq,{rows:["d1","d2","d3"],cols:["o1","o2"],anim:"cell"})}</div><div><div class="lab">x(${tq()}) @ W_q = q</div><div class="res" style="margin-top:0">${vec(N.Q[q],C.blue)}</div><p class="note">${xq().map((v,k)=>`${v}×${N.Wq[k][0]}`).join(" + ")} = ${f(N.Q[q][0])}</p></div></div>
+  <div class="two"><div><div class="lab">K = X @ W_k (6 × 2)</div>${mat(N.K,{cols:["o1","o2"],anim:"row",c:C.amber})}</div><div><div class="lab">V = X @ W_v (6 × 2)</div>${mat(N.V,{cols:["o1","o2"],anim:"row",c:C.green})}</div></div>`},
+ {h:"① 점수 = 쿼리 · 키",
+  p:()=>`<p>이제는 입력끼리가 아니라 <b>q와 각 k</b>를 점곱합니다.</p><p class="note">W라는 "가중치 파라미터"는 학습되는 값이고, 어텐션 가중치 α는 입력마다 새로 계산되는 값입니다. 서로 다른 개념입니다.</p>`,
+  e:"ω_j = q · k(j)        scores = q @ Kᵀ",
+  c:`attn_scores = query @ keys.T`,
+  d:()=>`<div class="lab">ω = q(${tq()}) · k(j)</div>${bars(sc(),{q,c:C.blue,calc:i=>`${f(qv()[0])}×${f(N.K[i][0])} + ${f(qv()[1])}×${f(N.K[i][1])}`})}`},
+ {h:"② √d_k로 나누고 softmax",
+  p:()=>`<p>점수를 키 차원의 제곱근 √2로 나눈 뒤 softmax를 합니다. 이 때문에 <b>스케일드</b> 점곱 어텐션이라고 부릅니다.</p><p>아래 슬라이더로 점수를 키워 보세요. 차원이 커지면 점곱이 커지는데, 그러면 softmax가 한 칸만 1인 <b>계단 함수</b>처럼 변하고, 기울기 α(1−α)가 0에 가까워집니다.</p>`,
+  e:"α = softmax(ω / √d_k)      d_k = 2",
+  c:`d_k = keys.shape[-1]\nattn_weights = torch.softmax(attn_scores / d_k**0.5, dim=-1)`,
+  d:()=>`<div class="lab">α = softmax(ω / √2)</div>${bars(aw(),{q,max:0.4})}
+  <div class="lab" style="margin-top:22px">실험: softmax(ω × <b id="kv">1</b>) — 스케일링을 안 하고 점수가 커진 상황</div>
+  <input type="range" id="k" min="1" max="100" value="1" aria-label="점수 배율"><div id="kb"></div>`,
+  a:()=>{const k=document.getElementById("k"),out=document.getElementById("kb"),kv=document.getElementById("kv");
+   const draw=()=>{const s=+k.value;kv.textContent=s;const a=sm(sc().map(v=>v*s)),m=Math.max(...a);out.innerHTML=`<div class="bars">`+a.map((v,i)=>`<span class="nm">${T[i]}</span><div class="track"><div class="fill" style="width:${v*100}%;--c:var(--red);animation:none"></div></div><span class="val">${f(v)}</span>`).join("")+`</div><p class="note">최대 가중치 ${f(m,3)} · 그 위치의 기울기 α(1−α) = <b>${f(m*(1-m),4)}</b>${m>0.95?" — 거의 0, 학습이 멈춤":""}</p>`};
+   k.oninput=draw;draw();}},
+ {h:"③ 값 벡터의 가중합",
+  p:()=>`<p>문맥 벡터는 입력 x가 아니라 <b>V</b>의 가중합입니다. "journey"를 쿼리로 하면 교재 값 [0.3061, 0.8210]과 같습니다.</p>`,
+  e:"z = α @ V",
+  c:`context_vec = attn_weights @ values`,
+  d:()=>`<div class="lab">α_j × v(j)</div>${mat(N.V.map((v,i)=>v.map(x=>x*aw()[i])),{anim:"row",c:C.amber,cols:["o1","o2"],rows:T.map((t,i)=>`${aw()[i].toFixed(2)}×${t}`)})}
+  <div class="res">z(${tq()}) = ${vec(zz(),C.green)}</div>`}
+]},
+{sec:"3.4.2",nm:"클래스로 정리",steps:[
+ {h:"SelfAttention_v1 → v2",
+  p:()=>`<p>위 과정을 <code>nn.Module</code>로 묶습니다. v2는 <code>nn.Linear(bias=False)</code>를 쓰는데, 계산은 행렬 곱과 같지만 <b>초기화가 더 좋아서</b> 학습이 안정적입니다.</p><p><code>nn.Linear</code>는 가중치를 <b>(d_out, d_in)</b>, 즉 전치된 형태로 저장합니다. v1과 v2의 출력이 다른 건 초기값이 달라서일 뿐입니다.</p>`,
+  e:"Z = softmax(XW_q (XW_k)ᵀ / √d_k) · XW_v",
+  c:`class SelfAttention_v2(nn.Module):\n    def __init__(self, d_in, d_out, qkv_bias=False):\n        super().__init__()\n        self.W_query = nn.Linear(d_in, d_out, bias=qkv_bias)\n        self.W_key   = nn.Linear(d_in, d_out, bias=qkv_bias)\n        self.W_value = nn.Linear(d_in, d_out, bias=qkv_bias)\n    def forward(self, x):\n        keys, queries = self.W_key(x), self.W_query(x)\n        values = self.W_value(x)\n        attn_scores = queries @ keys.T\n        attn_weights = torch.softmax(\n            attn_scores / keys.shape[-1]**0.5, dim=-1)\n        return attn_weights @ values`,
+  d:()=>`<div class="lab">SelfAttention_v1(seed 123) 출력 Z — 모든 쿼리</div>${mat(mm(N.Q.map((qq)=>sm(N.K.map(k=>dot(qq,k)/Math.SQRT2))),N.V),{anim:"row",c:C.green,cols:["o1","o2"],hl:1})}
+  <div class="two" style="margin-top:14px"><div><div class="lab">v1 가중치</div><p class="note" style="margin:0">nn.Parameter(torch.rand(d_in, d_out))<br>모양 (3, 2), 계산은 x @ W</p></div><div><div class="lab">v2 가중치</div><p class="note" style="margin:0">nn.Linear(3, 2).weight<br>모양 (2, 3), 계산은 x @ Wᵀ</p></div></div>`}
+]},
+{sec:"3.5 / 3.5.1",nm:"코잘 마스크",steps:[
+ {h:"미래 token은 보면 안 된다",
+  p:()=>`<p>GPT는 다음 token을 예측하므로 각 token은 <b>자신과 이전 token만</b> 봐야 합니다. 주대각선 위(j > i)가 미래입니다.</p><p>아래는 SelfAttention_v2(seed 789)의 점수 Q@Kᵀ입니다.</p>`,
+  e:"scores = Q @ Kᵀ   (6×6)",
+  c:`queries = sa_v2.W_query(inputs)\nkeys = sa_v2.W_key(inputs)\nattn_scores = queries @ keys.T`,
+  d:()=>`<div class="lab">정규화 전 점수</div>${mat(N.cS,{anim:"cell",cols:T.map(t=>t.slice(0,4)),dg:3})}`},
+ {h:"방법 1-① 일단 softmax",
+  p:()=>`<p>첫 번째 방법은 평소처럼 softmax부터 합니다. 이 시점에는 아직 미래 칸에도 가중치가 있습니다.</p>`,
+  e:"A = softmax(scores / √d_k)",
+  c:`attn_weights = torch.softmax(attn_scores / keys.shape[-1]**0.5, dim=-1)`,
+  d:()=>`<div class="lab">가중치 (미래 포함)</div>${mat(cA(),{anim:"row",c:C.amber,max:0.25,cols:T.map(t=>t.slice(0,4))})}`},
+ {h:"방법 1-② tril 마스크를 곱해 미래를 0으로",
+  p:()=>`<p><code>torch.tril</code>로 하삼각만 1인 마스크를 만들어 곱합니다. 미래 칸이 0이 되면서 행 합이 1보다 작아집니다.</p>`,
+  e:"masked = A ⊙ tril(1)",
+  c:`mask_simple = torch.tril(torch.ones(6, 6))\nmasked_simple = attn_weights * mask_simple`,
+  d:()=>`<div class="lab">미래 = 0 (빗금) — 행 합</div>${mat(cZ(),{anim:"cell",c:C.amber,max:0.25,mask:(i,j)=>MASK(i,j)?"zero":"",cols:T.map(t=>t.slice(0,4))})}${bars(cZ().map(r=>r.reduce((a,b)=>a+b,0)),{max:1,dg:3})}`},
+ {h:"방법 1-③ 행 합으로 다시 나누기",
+  p:()=>`<p>각 행을 그 행의 합으로 나누면 행 합이 다시 1이 됩니다.</p><p><b>정보 누수는 없습니다.</b> 처음 softmax 분모 S에 미래 값이 들어 있었지만, 재정규화할 때 S가 약분되어 사라집니다.</p>`,
+  e:"(e^z_i / S) / Σ_{j≤i}(e^z_j / S) = e^z_i / Σ_{j≤i} e^z_j",
+  c:`row_sums = masked_simple.sum(dim=-1, keepdim=True)\nmasked_simple_norm = masked_simple / row_sums`,
+  d:()=>`<div class="lab">재정규화된 가중치</div>${mat(cN(),{anim:"row",c:C.amber,max:1,mask:(i,j)=>MASK(i,j)?"zero":"",cols:T.map(t=>t.slice(0,4))})}`},
+ {h:"방법 2-① softmax 전에 −∞로 채우기",
+  p:()=>`<p>더 효율적인 방법입니다. <code>triu(diagonal=1)</code>로 미래 칸만 True인 마스크를 만들고, 그 칸의 <b>점수</b>를 −∞로 채웁니다.</p><p class="note">과제의 <code>scaled_dot_product_attention</code>이 이 방식입니다. mask는 True인 칸이 가릴 위치입니다.</p>`,
+  e:"scores.masked_fill(triu(1, diagonal=1), −∞)",
+  c:`mask = torch.triu(torch.ones(6, 6), diagonal=1)\nmasked = attn_scores.masked_fill(mask.bool(), -torch.inf)`,
+  d:()=>`<div class="lab">마스킹된 점수</div>${mat(N.cS,{anim:"cell",dg:3,mask:(i,j)=>MASK(i,j)?"inf":"",cols:T.map(t=>t.slice(0,4))})}`},
+ {h:"방법 2-② softmax 한 번이면 끝",
+  p:()=>`<p>e^(−∞) = 0이라서 가린 칸은 자동으로 0이 되고, 행 합은 바로 1이 됩니다. 결과는 방법 1과 같습니다.</p>`,
+  e:"A = softmax(masked / √d_k)",
+  c:`attn_weights = torch.softmax(masked / keys.shape[-1]**0.5, dim=-1)\ncontext_vec = attn_weights @ values`,
+  d:()=>{const d=Math.max(...cB().flat().map((v,k)=>Math.abs(v-cN().flat()[k])));return `<div class="lab">코잘 어텐션 가중치</div>${mat(cB(),{anim:"row",c:C.amber,max:1,mask:(i,j)=>MASK(i,j)?"zero":"",cols:T.map(t=>t.slice(0,4))})}
+  <p class="res"><span class="ok">방법 1 = 방법 2</span> <span style="font-weight:400;color:var(--mute)">최대 차이 ${d.toExponential(1)}</span></p>
+  <div class="lab">문맥 벡터 Z = A @ V</div>${mat(mm(cB(),N.cV),{anim:"row",c:C.green,cols:["o1","o2"]})}`}}
+]}
+];
+
+let si=0,st=0,timer=null;
+const $=id=>document.getElementById(id);
+function render(){
+  const sc_=S[si],s=sc_.steps[st];
+  $("rail").innerHTML=S.map((x,i)=>`<button class="st${i<si?" done":""}${i===si?" on":""}" data-i="${i}" aria-current="${i===si}"><b>${x.sec}</b><span>${x.nm}</span></button>`).join("");
+  $("tag").textContent=`${sc_.sec} · ${st+1} / ${sc_.steps.length}`;
+  $("ttl").textContent=s.h;
+  $("qs").innerHTML=sc_.useQ?`<small>쿼리 token</small>`+T.map((t,i)=>`<button class="chip${i===q?" on":""}" data-q="${i}">${t}</button>`).join(""):"";
+  $("txt").innerHTML=s.p()+(s.e?`<div class="eq">${s.e}</div>`:"")+(s.c?`<pre><code></code></pre>`:"");
+  if(s.c)$("txt").querySelector("code").textContent=s.c.replace(/inputs\[\d\]/,`inputs[${q}]`);
+  $("dots").innerHTML=sc_.steps.map((_,i)=>`<i class="${i<=st?"on":""}"></i>`).join("");
+  $("board").innerHTML=s.d();
+  if(s.a)s.a();
+  $("prev").disabled=si===0&&st===0;
+  $("next").disabled=si===S.length-1&&st===sc_.steps.length-1;
+}
+function go(d){
+  const n=S[si].steps.length;
+  if(d>0){if(st<n-1)st++;else if(si<S.length-1){si++;st=0}else{stop();return}}
+  else{if(st>0)st--;else if(si>0){si--;st=S[si].steps.length-1}}
+  render();
+}
+function stop(){clearInterval(timer);timer=null;$("play").textContent="자동 재생"}
+$("next").onclick=()=>{stop();go(1)};
+$("prev").onclick=()=>{stop();go(-1)};
+$("play").onclick=()=>{if(timer){stop();return}$("play").textContent="일시 정지";timer=setInterval(()=>go(1),4200)};
+$("rail").onclick=e=>{const b=e.target.closest(".st");if(!b)return;stop();si=+b.dataset.i;st=0;render()};
+$("qs").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;q=+b.dataset.q;render()};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight"){stop();go(1)}if(e.key==="ArrowLeft"){stop();go(-1)}});
+render();
+}
+</script>
+</body>
+</html>
