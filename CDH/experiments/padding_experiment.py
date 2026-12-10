@@ -4,12 +4,15 @@ padding 방향 × 읽는 위치 비교 실험.
 
     A: 오른쪽 padding + 마지막 non-pad   (과제 방식, finetune.last_token_logits)
     B: 오른쪽 padding + [:, -1]          (교재 방식)
-    C: 왼쪽  padding + [:, -1]           (반대 선택)
+    C: 왼쪽  padding + [:, -1]           (선택 실행: --modes C, 발표에서는 제외)
     D: 오른쪽 padding + 첫 토큰 [:, 0]    (대조군: 자기 자신만 보는 칸)
 
 방식마다 같은 Light backbone에서 출발해 분류기를 **따로** 학습하고,
 1) val 정확도  2) 리뷰 길이별 정확도  3) PAD 개수를 바꿔 평가했을 때 예측 변화율
-을 측정합니다.
+4) 실제로 흔한 입력 방식 두 가지로 넣었을 때의 정확도와 답이 바뀐 비율
+   - 한 문장씩 PAD 없이 (리뷰 하나를 바로 분류할 때)
+   - 8개 / 32개씩 묶어 배치마다 가장 긴 리뷰에 맞춰 PAD (흔한 배치 처리)
+을 측정합니다. 학습은 모두 64칸 고정 그대로입니다.
 
 실행 (프로젝트 루트에서):
     python CDH/experiments/padding_experiment.py
@@ -17,6 +20,7 @@ padding 방향 × 읽는 위치 비교 실험.
 """
 import argparse
 import json
+import random
 import sys
 import time
 from pathlib import Path
@@ -161,6 +165,36 @@ def evaluate(model, enc, labels, raw_len, mode, pad_id, device, max_length, bs=1
         max_prob_diff = max(max_prob_diff, max(probs_v) - min(probs_v))
         n_tested += 1
 
+    # 3) 실제로 흔한 입력 방식 두 가지 (학습은 64칸 고정 그대로, 평가 입력만 바꿈)
+    #    nopad  : 한 문장씩 PAD 없이 넣기
+    #    dynamic: 8개 / 32개씩 묶어 배치마다 가장 긴 리뷰에 맞춰 PAD
+    nopad = [None] * len(enc)
+    by_len = {}
+    for i, t in enumerate(enc):
+        by_len.setdefault(len(t), []).append(i)
+    for idxs in by_len.values():                  # 길이가 같은 것끼리 묶으면 PAD 없이 한 번에 계산 가능
+        for k in range(0, len(idxs), bs):
+            chunk = idxs[k:k + bs]
+            out = predict(model, [enc[i] for i in chunk], mode, pad_id, device)[0]
+            for i, p in zip(chunk, out):
+                nopad[i] = p
+    dynamic = {}
+    for group in (8, 32):
+        dyn_acc, dyn_chg = [], []
+        for shuffle_seed in range(3):             # 어떤 리뷰끼리 묶이느냐의 우연을 줄이려고 3번 반복
+            perm = list(range(len(enc)))
+            random.Random(shuffle_seed).shuffle(perm)
+            dyn = [None] * len(enc)
+            for k in range(0, len(perm), group):
+                chunk = perm[k:k + group]
+                L = max(len(enc[i]) for i in chunk)
+                out = predict(model, [pad_ids(enc[i], L, pad_id, side) for i in chunk], mode, pad_id, device)[0]
+                for i, p in zip(chunk, out):
+                    dyn[i] = p
+            dyn_acc.append(sum(int(p == y) for p, y in zip(dyn, labels)) / len(enc))
+            dyn_chg.append(sum(int(a != b) for a, b in zip(dyn, preds)) / len(enc))
+        dynamic[str(group)] = {"acc": sum(dyn_acc) / 3, "chg": sum(dyn_chg) / 3}
+
     return {
         "val_acc": sum(correct) / len(correct),
         "bucket_acc": {k: v[0] / v[1] for k, v in buckets.items()},
@@ -168,6 +202,9 @@ def evaluate(model, enc, labels, raw_len, mode, pad_id, device, max_length, bs=1
         "pad_change_rate": changed / max(n_tested, 1),
         "pad_max_prob_diff": max_prob_diff,
         "pad_tested": n_tested,
+        "acc_nopad": sum(int(p == y) for p, y in zip(nopad, labels)) / len(enc),
+        "chg_nopad": sum(int(a != b) for a, b in zip(nopad, preds)) / len(enc),
+        "dynamic": dynamic,
     }
 
 
@@ -184,7 +221,7 @@ def main():
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
-    ap.add_argument("--modes", nargs="+", default=["A", "B", "C", "D"], choices=list(MODES))
+    ap.add_argument("--modes", nargs="+", default=["A", "B", "D"], choices=list(MODES))
     ap.add_argument("--out", default="CDH/experiments/results.json")
     args = ap.parse_args()
 
@@ -222,6 +259,8 @@ def main():
             r.update(mode=mode, seed=seed, sec=round(time.time() - t0, 1))
             print(f"    val acc {r['val_acc']:.3f} | PAD 변경 시 예측 변화율 {r['pad_change_rate']:.1%} "
                   f"(확률 최대 차이 {r['pad_max_prob_diff']:.2e}) | {r['bucket_acc']}")
+            print(f"    PAD 없이 한 문장씩: 정확도 {r['acc_nopad']:.1%}, 답 바뀜 {r['chg_nopad']:.1%} | "
+                  + " | ".join(f"{g}개씩 묶음: 정확도 {v['acc']:.1%}, 답 바뀜 {v['chg']:.1%}" for g, v in r["dynamic"].items()))
             results["runs"].append(r)
 
     out = ROOT / args.out
@@ -229,14 +268,15 @@ def main():
     out.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # README 7장에 붙여 넣을 표 (seed 평균)
-    print("\n| | val 정확도 | PAD 수 변경 시 예측 변화율 | 짧은 리뷰 정확도 |")
-    print("| :---: | :---: | :---: | :---: |")
+    print("\n| | 64칸 고정 정확도 | PAD 수 변경 시 예측 변화율 | PAD 없이 정확도 (답 바뀜) | 8개 묶음 (답 바뀜) | 32개 묶음 (답 바뀜) |")
+    print("| :---: | :---: | :---: | :---: | :---: | :---: |")
     for mode in args.modes:
         rs = [r for r in results["runs"] if r["mode"] == mode]
         avg = lambda f: sum(f(r) for r in rs) / len(rs)  # noqa: E731
-        short = avg(lambda r: r["bucket_acc"].get("short (<=10)", float("nan")))
         print(f"| **{mode}** {MODES[mode]['desc']} | {avg(lambda r: r['val_acc']):.1%} "
-              f"| {avg(lambda r: r['pad_change_rate']):.1%} | {short:.1%} |")
+              f"| {avg(lambda r: r['pad_change_rate']):.1%} "
+              f"| {avg(lambda r: r['acc_nopad']):.1%} ({avg(lambda r: r['chg_nopad']):.1%}) "
+              + "".join(f"| {avg(lambda r: r['dynamic'][g]['acc']):.1%} ({avg(lambda r: r['dynamic'][g]['chg']):.1%}) " for g in ("8", "32")) + "|")
     print(f"\n결과 저장: {out}")
 
 
