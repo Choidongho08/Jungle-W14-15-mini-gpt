@@ -16,7 +16,6 @@
     "modes": [
       "A",
       "B",
-      "C",
       "D"
     ],
     "out": "CDH/experiments/results.json"
@@ -37,9 +36,21 @@
       "pad_change_rate": 0.0,
       "pad_max_prob_diff": 2.980232238769531e-07,
       "pad_tested": 728,
+      "acc_nopad": 0.60125,
+      "chg_nopad": 0.0,
+      "dynamic": {
+        "8": {
+          "acc": 0.60125,
+          "chg": 0.0
+        },
+        "32": {
+          "acc": 0.60125,
+          "chg": 0.0
+        }
+      },
       "mode": "A",
       "seed": 42,
-      "sec": 19.7
+      "sec": 21.5
     },
     {
       "val_acc": 0.58875,
@@ -56,9 +67,21 @@
       "pad_change_rate": 0.0,
       "pad_max_prob_diff": 2.384185791015625e-07,
       "pad_tested": 728,
+      "acc_nopad": 0.58875,
+      "chg_nopad": 0.0,
+      "dynamic": {
+        "8": {
+          "acc": 0.58875,
+          "chg": 0.0
+        },
+        "32": {
+          "acc": 0.58875,
+          "chg": 0.0
+        }
+      },
       "mode": "A",
       "seed": 43,
-      "sec": 19.1
+      "sec": 21.1
     },
     {
       "val_acc": 0.60875,
@@ -75,9 +98,21 @@
       "pad_change_rate": 0.0,
       "pad_max_prob_diff": 1.7881393432617188e-07,
       "pad_tested": 728,
+      "acc_nopad": 0.60875,
+      "chg_nopad": 0.0,
+      "dynamic": {
+        "8": {
+          "acc": 0.60875,
+          "chg": 0.0
+        },
+        "32": {
+          "acc": 0.60875,
+          "chg": 0.0
+        }
+      },
       "mode": "A",
       "seed": 44,
-      "sec": 20.2
+      "sec": 20.8
     },
     {
       "val_acc": 0.61125,
@@ -94,9 +129,21 @@
       "pad_change_rate": 0.36538461538461536,
       "pad_max_prob_diff": 0.8035317659378052,
       "pad_tested": 728,
+      "acc_nopad": 0.5775,
+      "chg_nopad": 0.27875,
+      "dynamic": {
+        "8": {
+          "acc": 0.6124999999999999,
+          "chg": 0.057083333333333326
+        },
+        "32": {
+          "acc": 0.6104166666666666,
+          "chg": 0.0016666666666666668
+        }
+      },
       "mode": "B",
       "seed": 42,
-      "sec": 20.1
+      "sec": 20.5
     },
     {
       "val_acc": 0.58,
@@ -113,9 +160,21 @@
       "pad_change_rate": 0.4175824175824176,
       "pad_max_prob_diff": 0.54837366938591,
       "pad_tested": 728,
+      "acc_nopad": 0.5675,
+      "chg_nopad": 0.3375,
+      "dynamic": {
+        "8": {
+          "acc": 0.5816666666666667,
+          "chg": 0.07083333333333335
+        },
+        "32": {
+          "acc": 0.5795833333333333,
+          "chg": 0.002916666666666667
+        }
+      },
       "mode": "B",
       "seed": 43,
-      "sec": 21.0
+      "sec": 19.8
     },
     {
       "val_acc": 0.595,
@@ -132,66 +191,21 @@
       "pad_change_rate": 0.3695054945054945,
       "pad_max_prob_diff": 0.7477777749300003,
       "pad_tested": 728,
+      "acc_nopad": 0.57,
+      "chg_nopad": 0.3,
+      "dynamic": {
+        "8": {
+          "acc": 0.60375,
+          "chg": 0.06375
+        },
+        "32": {
+          "acc": 0.5966666666666667,
+          "chg": 0.0016666666666666668
+        }
+      },
       "mode": "B",
       "seed": 44,
-      "sec": 22.0
-    },
-    {
-      "val_acc": 0.595,
-      "bucket_acc": {
-        "mid (11~63)": 0.6026058631921825,
-        "short (<=10)": 0.631578947368421,
-        "long (잘림)": 0.4722222222222222
-      },
-      "bucket_n": {
-        "mid (11~63)": 614,
-        "short (<=10)": 114,
-        "long (잘림)": 72
-      },
-      "pad_change_rate": 0.28983516483516486,
-      "pad_max_prob_diff": 0.5418046563863754,
-      "pad_tested": 728,
-      "mode": "C",
-      "seed": 42,
-      "sec": 22.2
-    },
-    {
-      "val_acc": 0.5825,
-      "bucket_acc": {
-        "mid (11~63)": 0.5912052117263844,
-        "short (<=10)": 0.6228070175438597,
-        "long (잘림)": 0.4444444444444444
-      },
-      "bucket_n": {
-        "mid (11~63)": 614,
-        "short (<=10)": 114,
-        "long (잘림)": 72
-      },
-      "pad_change_rate": 0.2733516483516483,
-      "pad_max_prob_diff": 0.5311993956565857,
-      "pad_tested": 728,
-      "mode": "C",
-      "seed": 43,
-      "sec": 22.5
-    },
-    {
-      "val_acc": 0.59625,
-      "bucket_acc": {
-        "mid (11~63)": 0.5977198697068404,
-        "short (<=10)": 0.6578947368421053,
-        "long (잘림)": 0.4861111111111111
-      },
-      "bucket_n": {
-        "mid (11~63)": 614,
-        "short (<=10)": 114,
-        "long (잘림)": 72
-      },
-      "pad_change_rate": 0.25961538461538464,
-      "pad_max_prob_diff": 0.41866499185562134,
-      "pad_tested": 728,
-      "mode": "C",
-      "seed": 44,
-      "sec": 21.5
+      "sec": 19.7
     },
     {
       "val_acc": 0.55,
@@ -208,9 +222,21 @@
       "pad_change_rate": 0.0,
       "pad_max_prob_diff": 1.1920928955078125e-07,
       "pad_tested": 728,
+      "acc_nopad": 0.55,
+      "chg_nopad": 0.0,
+      "dynamic": {
+        "8": {
+          "acc": 0.55,
+          "chg": 0.0
+        },
+        "32": {
+          "acc": 0.55,
+          "chg": 0.0
+        }
+      },
       "mode": "D",
       "seed": 42,
-      "sec": 22.8
+      "sec": 20.2
     },
     {
       "val_acc": 0.5525,
@@ -227,9 +253,21 @@
       "pad_change_rate": 0.0,
       "pad_max_prob_diff": 1.1920928955078125e-07,
       "pad_tested": 728,
+      "acc_nopad": 0.5525,
+      "chg_nopad": 0.0,
+      "dynamic": {
+        "8": {
+          "acc": 0.5525,
+          "chg": 0.0
+        },
+        "32": {
+          "acc": 0.5525,
+          "chg": 0.0
+        }
+      },
       "mode": "D",
       "seed": 43,
-      "sec": 22.7
+      "sec": 20.0
     },
     {
       "val_acc": 0.53875,
@@ -246,9 +284,21 @@
       "pad_change_rate": 0.0,
       "pad_max_prob_diff": 5.960464477539063e-08,
       "pad_tested": 728,
+      "acc_nopad": 0.53875,
+      "chg_nopad": 0.0,
+      "dynamic": {
+        "8": {
+          "acc": 0.53875,
+          "chg": 0.0
+        },
+        "32": {
+          "acc": 0.53875,
+          "chg": 0.0
+        }
+      },
       "mode": "D",
       "seed": 44,
-      "sec": 22.1
+      "sec": 20.6
     }
   ]
 }
